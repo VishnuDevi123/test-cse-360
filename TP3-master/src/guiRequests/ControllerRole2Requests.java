@@ -1,4 +1,6 @@
-package guiRole2;
+package guiRequests;
+
+import guiRole2.ViewRole2Home;
 
 public class ControllerRole2Requests {
 

@@ -128,6 +128,11 @@ public class Database {
                 + "changedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP(), "
                 + "FOREIGN KEY (request_id) REFERENCES requests(id))";
         statement.execute(requestHistoryTable);
+        
+        String threadTable = "CREATE TABLE IF NOT EXISTS threads ("
+                + "id INT AUTO_INCREMENT PRIMARY KEY, "
+                + "threadName VARCHAR(255) UNIQUE)";
+        statement.execute(threadTable);
     }
 
     public boolean isDatabaseEmpty() {
@@ -1087,5 +1092,177 @@ public class Database {
     public Connection getConnection() {
         return connection;
     }
+    
+    /*-*******************************************************************************************
+
+    Thread management for discussion board
+
+    **********************************************************************************************/
+
+    /**********
+     * <p> Method: insertThread(String) </p>
+     *
+     * <p> Description: Insert a new discussion thread name into the threads table. </p>
+     *
+     * @param threadName the name of the thread to be created
+     * @return true if the thread was inserted, false otherwise
+     */
+    public boolean insertThread(String threadName) {
+        if (threadName == null || threadName.trim().length() == 0) return false;
+
+        String sql = "INSERT INTO threads (threadName) VALUES (?)";
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+            ps.setString(1, threadName.trim());
+            ps.executeUpdate();
+            return true;
+        } catch (SQLException e) {
+            // likely a duplicate name or other DB problem
+            e.printStackTrace();
+            return false;
+        }
+    }
+
+    /**********
+     * <p> Method: getAllThreadNames() </p>
+     *
+     * <p> Description: Return all thread names from the database. </p>
+     *
+     * @return list of thread names
+     */
+    public ArrayList<String> getAllThreadNames() {
+        ArrayList<String> threads = new ArrayList<>();
+        String sql = "SELECT threadName FROM threads ORDER BY threadName";
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+            ResultSet rs = ps.executeQuery();
+            while (rs.next()) {
+                threads.add(rs.getString("threadName"));
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return threads;
+    }
+
+    /**********
+     * <p> Method: threadExists(String) </p>
+     *
+     * <p> Description: Test whether a thread name already exists. </p>
+     *
+     * @param threadName the thread name to test
+     * @return true if it exists, false otherwise
+     */
+    public boolean threadExists(String threadName) {
+        if (threadName == null) return false;
+
+        String sql = "SELECT COUNT(*) FROM threads WHERE threadName = ?";
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+            ps.setString(1, threadName.trim());
+            ResultSet rs = ps.executeQuery();
+            if (rs.next()) return rs.getInt(1) > 0;
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return false;
+    }
+
+    /**********
+     * <p> Method: renameThread(String, String) </p>
+     *
+     * <p> Description: Rename a thread and update all posts that belong to that thread. </p>
+     *
+     * @param oldName the existing thread name
+     * @param newName the new thread name
+     * @return true if the update succeeded, false otherwise
+     */
+    public boolean renameThread(String oldName, String newName) {
+        if (oldName == null || newName == null) return false;
+
+        String trimmedOld = oldName.trim();
+        String trimmedNew = newName.trim();
+
+        if (trimmedOld.length() == 0 || trimmedNew.length() == 0) return false;
+
+        try {
+            connection.setAutoCommit(false);
+
+            // Avoid duplicate thread names
+            if (threadExists(trimmedNew)) {
+                connection.rollback();
+                connection.setAutoCommit(true);
+                return false;
+            }
+
+            // Update the thread name in the threads table
+            String sqlThread = "UPDATE threads SET threadName = ? WHERE threadName = ?";
+            try (PreparedStatement ps = connection.prepareStatement(sqlThread)) {
+                ps.setString(1, trimmedNew);
+                ps.setString(2, trimmedOld);
+                ps.executeUpdate();
+            }
+
+            // Update the thread name in existing posts
+            String sqlPosts = "UPDATE posts SET threadName = ? WHERE threadName = ?";
+            try (PreparedStatement ps = connection.prepareStatement(sqlPosts)) {
+                ps.setString(1, trimmedNew);
+                ps.setString(2, trimmedOld);
+                ps.executeUpdate();
+            }
+
+            connection.commit();
+            connection.setAutoCommit(true);
+            return true;
+        } catch (SQLException e) {
+            try { connection.rollback(); } catch (SQLException ignore) {}
+            try { connection.setAutoCommit(true); } catch (SQLException ignore) {}
+            e.printStackTrace();
+            return false;
+        }
+    }
+
+    /**********
+     * <p> Method: deleteThreadAndPosts(String) </p>
+     *
+     * <p> Description: Delete a thread from the threads table and mark all posts in that thread
+     * as deleted in the posts table. </p>
+     *
+     * @param threadName the thread name to delete
+     * @return true if the thread row was deleted, false otherwise
+     */
+    public boolean deleteThreadAndPosts(String threadName) {
+        if (threadName == null || threadName.trim().length() == 0) return false;
+
+        String trimmed = threadName.trim();
+
+        try {
+            connection.setAutoCommit(false);
+
+            int rowsDeleted;
+
+            // Remove the thread row
+            String sqlThread = "DELETE FROM threads WHERE threadName = ?";
+            try (PreparedStatement ps = connection.prepareStatement(sqlThread)) {
+                ps.setString(1, trimmed);
+                rowsDeleted = ps.executeUpdate();
+            }
+
+            // Mark posts in that thread as deleted (so reply logic still works)
+            String sqlPosts = "UPDATE posts SET deleted = TRUE WHERE threadName = ?";
+            try (PreparedStatement ps = connection.prepareStatement(sqlPosts)) {
+                ps.setString(1, trimmed);
+                ps.executeUpdate();
+            }
+
+            connection.commit();
+            connection.setAutoCommit(true);
+            return rowsDeleted > 0;
+        } catch (SQLException e) {
+            try { connection.rollback(); } catch (SQLException ignore) {}
+            try { connection.setAutoCommit(true); } catch (SQLException ignore) {}
+            e.printStackTrace();
+            return false;
+        }
+    }
+
+    
 
 }

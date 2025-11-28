@@ -121,7 +121,7 @@ public class ControllerDiscussion {
      * @param thread thread name
      * @return list of posts in thread
      */
-    protected static ArrayList<PostList.Post> threadPost(String thread) {
+    public static ArrayList<PostList.Post> threadPost(String thread) {
         return postList.getPostByThread(thread);
     }
 

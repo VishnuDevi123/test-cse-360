@@ -7,10 +7,11 @@ import javafx.scene.control.Label;
 import javafx.scene.layout.Pane;
 import javafx.scene.shape.Line;
 import javafx.scene.text.Font;
-import javafx.stage.Stage;
+import javafx.stage.Stage;          // <-- make sure this is here
 import database.Database;
-import entityClasses.User;
+import entityClasses.User;         // <-- and this if not already imported
 import guiUserUpdate.ViewUserUpdate;
+
 
 /*******
  * <p> Title: ViewRole1Home Class. </p>

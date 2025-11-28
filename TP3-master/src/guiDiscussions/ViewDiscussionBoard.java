@@ -17,6 +17,7 @@ import entityClasses.PostList;
 import entityClasses.Reply;
 import entityClasses.ReplyList;
 import entityClasses.User;
+import entityClasses.ThreadList;
 
 import java.util.ArrayList;
 import java.util.Optional;
@@ -33,14 +34,12 @@ import java.util.Optional;
  *
  * @author Akash Reddy
  *
- * @version 1.01        2025-08-21 Show placeholder title/body for deleted posts with replies
+ * @version 1.02        2025-11-27 Use shared Staff-defined threads and add displayDiscussionForThread
  * 
  * @see guiDiscussions.ControllerDiscussion
  * @see guiDiscussions.ModelDiscussion
- 
+ * 
  */
-
-
 
 public class ViewDiscussionBoard {
 
@@ -76,7 +75,7 @@ public class ViewDiscussionBoard {
 
     protected static Label searchLabel = new Label("Search Posts: ");
     protected static Label threadLabel = new Label("Thread:");
-    protected static ComboBox<String> comboBox_Thread = new ComboBox<>();
+    protected static ComboBox<String> comboBox_Thread = new ComboBox<String>();
 
     // Database reference
     private static Database theDatabase = applicationMain.FoundationsMain.database;
@@ -90,6 +89,9 @@ public class ViewDiscussionBoard {
 
     // For reply sync within this page (mirrors prior pattern)
     private static ReplyList replyList = new ReplyList(theDatabase);
+    
+    // Shared thread list with Staff Thread Management
+    private static ThreadList threadList = new ThreadList();
     
     
     
@@ -155,12 +157,46 @@ public class ViewDiscussionBoard {
         // Populate dynamic text
         label_UserDetails.setText("User: " + theUser.getUserName());
 
+        // Refresh thread choices from shared thread list
+        reloadThreadFilterComboBox();
+
         theStage.setTitle("CSE 360 Foundations: Student Discussion Board");
         theStage.setScene(theDiscussionScene);
         theStage.show();
 
         // Initial load
         refreshPosts();
+    }
+    
+    
+    /**********
+     * <p> Method: displayDiscussionForThread(Stage ps, User user, String threadName) </p>
+     * 
+     * <p> Description: Convenience entry point used by Staff Thread Management to display the
+     * Discussion Board filtered on a particular thread.  The method first displays the normal
+     * discussion page and then selects the requested thread in the thread ComboBox and refreshes
+     * the posts list to only show posts for that thread. </p>
+     * 
+     * @param ps specifies the JavaFX Stage to be used for this GUI and it's methods
+     * 
+     * @param user specifies the User for this GUI and it's methods
+     * 
+     * @param threadName specifies the name of the thread whose discussions are to be viewed
+     * 
+     */
+    public static void displayDiscussionForThread(Stage ps, User user, String threadName) {
+    	displayDiscussion(ps, user);
+    	
+    	if (threadName == null || threadName.trim().length() == 0) return;
+    	
+    	// Ensure the combo box reflects the current thread list
+    	reloadThreadFilterComboBox();
+    	
+    	if (comboBox_Thread.getItems().contains(threadName)) {
+    		comboBox_Thread.setValue(threadName);
+    		ArrayList<PostList.Post> list = ControllerDiscussion.threadPost(threadName);
+    		refreshPosts(list);
+    	}
     }
 
     /**********
@@ -215,23 +251,27 @@ public class ViewDiscussionBoard {
         setupButtonUI(button_AddPost, "Dialog", 16, 140, Pos.CENTER, 20, 250);
         button_AddPost.setOnAction(e -> addPostGUI());
 
-        // Posts container
+        // Posts container (moved down so thread filter can sit above it)
         scrollPane_Posts.setLayoutX(170);
-        scrollPane_Posts.setLayoutY(170);
-        scrollPane_Posts.setPrefSize(width - 175, 330);
+        scrollPane_Posts.setLayoutY(210);
+        scrollPane_Posts.setPrefSize(width - 175, 290);
         scrollPane_Posts.setFitToWidth(true);
         scrollPane_Posts.setContent(postBox);
 
-        // Thread filter
-        setupLabelUI(threadLabel, "Arial", 18, 100, Pos.BASELINE_LEFT, 20, 290);
-        comboBox_Thread.getItems().addAll("General", "Homework", "Projects", "Exam");
-        comboBox_Thread.setLayoutX(20);
-        comboBox_Thread.setLayoutY(310);
-        comboBox_Thread.setValue("General");
+        // Thread filter aligned under the search box, inside main content column
+        setupLabelUI(threadLabel, "Arial", 17, 100, Pos.BASELINE_LEFT, 190, 170);
+        comboBox_Thread.setLayoutX(270);
+        comboBox_Thread.setLayoutY(170);
+        
+        // Populate threads from shared ThreadList
+        reloadThreadFilterComboBox();
+        
         comboBox_Thread.setOnAction(e -> {
             String selected = comboBox_Thread.getValue();
-            ArrayList<PostList.Post> list = ControllerDiscussion.threadPost(selected);
-            refreshPosts(list);
+            if (selected != null && selected.trim().length() > 0) {
+                ArrayList<PostList.Post> list = ControllerDiscussion.threadPost(selected);
+                refreshPosts(list);
+            }
         });
 
         // Compose
@@ -264,7 +304,7 @@ public class ViewDiscussionBoard {
         ArrayList<PostList.Post> all = ControllerDiscussion.getAllPosts();
 
         if (all.isEmpty()) {
-            Label empty = new Label("No Posts yet.");
+            Label empty = new Label(" No Posts yet.");
             empty.setFont(Font.font("Arial", 16));
             empty.setStyle("-fx-text-fill: #777;");
             empty.setAlignment(Pos.CENTER);
@@ -320,6 +360,37 @@ public class ViewDiscussionBoard {
 
      *********************************************************************************************/
 
+    /**
+     * <p> Method: reloadThreadFilterComboBox() </p>
+     *
+     * <p> Description: Populate the thread ComboBox from the shared ThreadList.  If there are
+     * no threads, the ComboBox is disabled and cleared. </p>
+     */
+    /**
+     * <p> Method: reloadThreadFilterComboBox() </p>
+     *
+     * <p> Description: Populate the thread ComboBox from the shared ThreadList.  If there are
+     * no threads, the ComboBox is disabled and cleared. </p>
+     */
+    private static void reloadThreadFilterComboBox() {
+        if (comboBox_Thread == null) return;
+
+        // Always refresh from the database so new Staff-created threads appear
+        threadList.syncMem();
+
+        comboBox_Thread.getItems().clear();
+        ArrayList<String> threads = threadList.getAllThreads();
+
+        if (threads == null || threads.size() == 0) {
+            comboBox_Thread.setPromptText("No threads");
+            comboBox_Thread.setDisable(true);
+        } else {
+            comboBox_Thread.setPromptText(null);
+            comboBox_Thread.getItems().addAll(threads);
+            comboBox_Thread.setDisable(false);
+            // Do not force a selection; let the user choose
+        }
+    }
     /**
      * <p> Method: addPostCardToBox(PostList.Post, ReplyStats) </p>
      *
@@ -556,7 +627,9 @@ public class ViewDiscussionBoard {
     /**
      * <p> Method: addPostGUI() </p>
      *
-     * <p> Description: Pop-up to create a new post. </p>
+     * <p> Description: Pop-up to create a new post.  The list of threads is obtained from the
+     * shared ThreadList so that only Staff-created threads are available.  If there are no
+     * threads defined, the student is informed that Staff must create the threads first. </p>
      */
     public static void addPostGUI() {
         Stage addPostStage = new Stage();
@@ -567,9 +640,15 @@ public class ViewDiscussionBoard {
         root.setAlignment(Pos.TOP_LEFT);
 
         Label threadSelect = new Label("Select Thread:");
-        ComboBox<String> threadBox = new ComboBox<>();
-        threadBox.getItems().addAll("General", "Homework", "Projects", "Exam");
-        threadBox.setValue("General");
+        ComboBox<String> threadBox = new ComboBox<String>();
+
+     
+        threadList.syncMem();
+        ArrayList<String> threads = threadList.getAllThreads();
+        if (threads != null && threads.size() > 0) {
+            threadBox.getItems().addAll(threads);
+            threadBox.setValue(threads.get(0));
+        }
 
         Label titleLabel = new Label("Post title:");
         TextField titleTextBox = new TextField();
@@ -592,6 +671,18 @@ public class ViewDiscussionBoard {
         btnCancel.setOnAction(e -> addPostStage.close());
 
         btnSubmit.setOnAction(e -> {
+        	
+        	if (threads == null || threads.size() == 0 || threadBox.getValue() == null) {
+        		Alert noThreads = new Alert(AlertType.INFORMATION);
+        		noThreads.setTitle("No Threads Available");
+        		noThreads.setHeaderText("Cannot create post");
+        		noThreads.setContentText("No discussion threads have been created yet.\n"
+        				+ "Please contact a Staff member to create one or more threads.");
+        		noThreads.showAndWait();
+        		addPostStage.close();
+        		return;
+        	}
+        	
             String author = theUser.getUserName();
             String thread = threadBox.getValue();
             String title = titleTextBox.getText().trim();

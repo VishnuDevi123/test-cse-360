@@ -1,4 +1,4 @@
-package guiRole2;
+package guiRequests;
 
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
@@ -8,6 +8,7 @@ import javafx.scene.layout.Pane;
 import javafx.scene.text.Font;
 import javafx.stage.Stage;
 import entityClasses.User;
+import guiRole2.ViewRole2Home;
 
 public class ViewRole2Requests {
 

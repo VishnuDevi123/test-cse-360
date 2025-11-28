@@ -13,7 +13,7 @@ import javafx.stage.Stage;
 import applicationMain.FoundationsMain;
 import entityClasses.Request;
 import entityClasses.User;
-import guiRole2.ViewOriginalRequest;
+import guiRequests.ViewOriginalRequest;
 
 public class ViewAdminRequests {
 
