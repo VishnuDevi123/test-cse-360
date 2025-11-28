@@ -57,6 +57,7 @@ public class ViewRole2Home {
 	// would contain the widgets needed for the user to play the assigned role.
 	protected static Button button_Requests = new Button("Requests");
 	protected static Button button_Threads = new Button("Threads");
+	protected static Button button_RubricManagement = new Button("Rubric Management");
 	
 	// This is a separator and it is used to partition the GUI for various tasks
 	protected static Line line_Separator4 = new Line(20, 525, width-20,525);
@@ -166,6 +167,10 @@ public class ViewRole2Home {
 		setupButtonUI(button_Threads, "Dialog", 18, 250, Pos.CENTER, 20, 290);
 		button_Threads.setOnAction((event) -> {ControllerRole2Home.performThreads(); });
 		
+		// Rubric Management button
+		setupButtonUI(button_RubricManagement, "Dialog", 18, 250, Pos.CENTER, 20, 410);
+		button_RubricManagement.setOnAction((event) -> {ControllerRole2Home.performRubricManagement(); });
+		
 		// GUI Area 3
         setupButtonUI(button_Logout, "Dialog", 18, 250, Pos.CENTER, 20, 540);
         button_Logout.setOnAction((event) -> {ControllerRole2Home.performLogout(); });
@@ -175,7 +180,7 @@ public class ViewRole2Home {
 
         theRootPane.getChildren().addAll(
 			label_PageTitle, label_UserDetails, button_UpdateThisUser, line_Separator1,
-			button_Requests, button_Threads,
+			button_Requests, button_Threads, button_RubricManagement,
 	        line_Separator4, button_Logout, button_Quit);
 	}
 	

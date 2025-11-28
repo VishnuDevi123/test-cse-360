@@ -12,6 +12,7 @@ import entityClasses.Reply;
 
 import entityClasses.Request;
 import entityClasses.RequestList;
+import entityClasses.RubricItem;
 
 public class Database {
 
@@ -134,6 +135,13 @@ public class Database {
                 + "name VARCHAR(255) UNIQUE, "
                 + "deleted BOOL DEFAULT FALSE)";
         statement.execute(threadTable);
+        
+        String rubricTable = "CREATE TABLE IF NOT EXISTS rubricItems ("
+                + "id INT AUTO_INCREMENT PRIMARY KEY, "
+                + "description VARCHAR(255), "
+                + "maxScore INT, "
+                + "weight DOUBLE)";
+        statement.execute(rubricTable);
     }
 
     public boolean isDatabaseEmpty() {
@@ -1226,6 +1234,138 @@ public class Database {
             e.printStackTrace();
         }
         return list;
+    }
+
+    // ========= RUBRIC ITEMS (for Staff/Admin evaluation parameters) =========
+
+    /**********
+     * <p> Method: addRubricItem(RubricItem) </p>
+     *
+     * <p> Description: Insert a new rubric item into the database. </p>
+     *
+     * @param item the rubric item to add
+     * @return true if inserted, false otherwise
+     */
+    public boolean addRubricItem(RubricItem item) {
+        if (item == null || item.getDescription() == null || item.getDescription().trim().isEmpty()) {
+            return false;
+        }
+
+        String sql = "INSERT INTO rubricItems (description, maxScore, weight) VALUES (?, ?, ?)";
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+            ps.setString(1, item.getDescription().trim());
+            ps.setInt(2, item.getMaxScore());
+            ps.setDouble(3, item.getWeight());
+            ps.executeUpdate();
+            return true;
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return false;
+        }
+    }
+
+    /**********
+     * <p> Method: getAllRubricItems() </p>
+     *
+     * <p> Description: Return all rubric items from the database. </p>
+     *
+     * @return list of all rubric items
+     */
+    public ArrayList<RubricItem> getAllRubricItems() {
+        ArrayList<RubricItem> list = new ArrayList<>();
+        String sql = "SELECT id, description, maxScore, weight FROM rubricItems ORDER BY id";
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+            ResultSet rs = ps.executeQuery();
+            while (rs.next()) {
+                RubricItem item = new RubricItem(
+                    rs.getInt("id"),
+                    rs.getString("description"),
+                    rs.getInt("maxScore"),
+                    rs.getDouble("weight")
+                );
+                list.add(item);
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return list;
+    }
+
+    /**********
+     * <p> Method: updateRubricItem(RubricItem) </p>
+     *
+     * <p> Description: Update an existing rubric item in the database. </p>
+     *
+     * @param item the rubric item with updated values
+     * @return true if updated, false otherwise
+     */
+    public boolean updateRubricItem(RubricItem item) {
+        if (item == null || item.getId() <= 0 || 
+            item.getDescription() == null || item.getDescription().trim().isEmpty()) {
+            return false;
+        }
+
+        String sql = "UPDATE rubricItems SET description = ?, maxScore = ?, weight = ? WHERE id = ?";
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+            ps.setString(1, item.getDescription().trim());
+            ps.setInt(2, item.getMaxScore());
+            ps.setDouble(3, item.getWeight());
+            ps.setInt(4, item.getId());
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return false;
+        }
+    }
+
+    /**********
+     * <p> Method: deleteRubricItem(int id) </p>
+     *
+     * <p> Description: Delete a rubric item from the database. </p>
+     *
+     * @param id the id of the rubric item to delete
+     * @return true if deleted, false otherwise
+     */
+    public boolean deleteRubricItem(int id) {
+        if (id <= 0) return false;
+
+        String sql = "DELETE FROM rubricItems WHERE id = ?";
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+            ps.setInt(1, id);
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return false;
+        }
+    }
+
+    /**********
+     * <p> Method: getRubricItem(int id) </p>
+     *
+     * <p> Description: Get a specific rubric item by id. </p>
+     *
+     * @param id the id of the rubric item
+     * @return the rubric item, or null if not found
+     */
+    public RubricItem getRubricItem(int id) {
+        if (id <= 0) return null;
+
+        String sql = "SELECT id, description, maxScore, weight FROM rubricItems WHERE id = ?";
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+            ps.setInt(1, id);
+            ResultSet rs = ps.executeQuery();
+            if (rs.next()) {
+                return new RubricItem(
+                    rs.getInt("id"),
+                    rs.getString("description"),
+                    rs.getInt("maxScore"),
+                    rs.getDouble("weight")
+                );
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return null;
     }
 
     

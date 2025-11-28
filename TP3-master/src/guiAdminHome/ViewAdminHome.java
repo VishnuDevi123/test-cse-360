@@ -111,6 +111,7 @@ public class ViewAdminHome {
 	protected static Button button_ListUsers = new Button("List All Users");
 	protected static Button button_AddRemoveRoles = new Button("Add/Remove Roles");
 	protected static Button button_ManageRequests = new Button("Manage Requests");
+	protected static Button button_RubricManagement = new Button("Rubric Management");
 	protected static Alert alertNotImplemented = new Alert(AlertType.INFORMATION);
 
 	// This is a separator and it is used to partition the GUI for various tasks
@@ -291,6 +292,10 @@ public class ViewAdminHome {
 		button_ManageRequests.setOnAction(e ->
 				ViewAdminRequests.displayAdminRequests(theStage, theUser));
 		
+		setupButtonUI(button_RubricManagement, "Dialog", 16, 250, Pos.CENTER, 300, 320);
+		button_RubricManagement.setOnAction(e ->
+				guiRubricManagement.ViewRubricManagement.displayRubricManagement(theStage, theUser));
+		
 		// GUI Area 5
 		setupButtonUI(button_Logout, "Dialog", 18, 250, Pos.CENTER, 20, 540);
 		button_Logout.setOnAction((event) -> {ControllerAdminHome.performLogout(); });
@@ -309,6 +314,7 @@ public class ViewAdminHome {
     		label_InvitationEmailAddress, text_InvitationEmailAddress,
     		combobox_SelectRole, button_SendInvitation, line_Separator3, combobox_Username,
     		button_ManageRequests,
+    		button_RubricManagement,
     		button_ManageInvitations,
     		button_SetOnetimePassword,
     		button_DeleteUser,

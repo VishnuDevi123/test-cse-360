@@ -39,4 +39,17 @@ public class ControllerRole2Home {
 				ViewRole2Home.theStage,
 				ViewRole2Home.theUser);
 	}
+	
+	/**********
+	 * <p> Method: performRubricManagement() </p>
+	 * 
+	 * <p> Description: This method is called when the Staff clicks on the Rubric Management button
+	 * on the Staff Home page. It dispatches the Staff user to the Rubric Management page. </p>
+	 * 
+	 */
+	protected static void performRubricManagement() {
+		guiRubricManagement.ViewRubricManagement.displayRubricManagement(
+				ViewRole2Home.theStage,
+				ViewRole2Home.theUser);
+	}
 }

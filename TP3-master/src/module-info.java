@@ -12,5 +12,6 @@ module FoundationsF25 {
 
 	
 	opens applicationMain to javafx.graphics, javafx.fxml;
+	opens entityClasses to javafx.base;
 
 }
