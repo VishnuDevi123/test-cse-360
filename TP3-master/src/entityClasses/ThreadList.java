@@ -7,16 +7,17 @@ import database.Database;
 /*******
  * <p> Title: ThreadList Class. </p>
  *
- * <p> Description: Maintains the list of discussion threads for the Discussion Board.
- * This class is backed by the database (threads table) so that threads created by
- * Staff are persisted across application restarts. It also coordinates renames and
- * deletions with the posts table via the Database helper methods. </p>
+ * <p> Description: Entity class that manages the list of discussion thread names.
+ * The actual storage is in the database in the <code>threads</code> table; this
+ * class keeps an in-memory cache of both active and soft-deleted thread names
+ * and provides operations used by the Staff and Student GUIs. </p>
  *
  * <p> Copyright: Lynn Robert Carter © 2025 </p>
  *
- * @author (your name)
+ * @author Lynn Robert Carter
  *
- * @version 1.00        2025-11-27 Initial DB-backed version
+ * @version 1.00        2025-11-27 Initial version (uses soft delete / restore)
+ *
  */
 
 public class ThreadList {
@@ -27,10 +28,12 @@ public class ThreadList {
 
     **********************************************************************************************/
 
-    private static final Database db = applicationMain.FoundationsMain.database;
+    // Shared database reference (same pattern as PostList / ReplyList)
+    private static final Database theDatabase = applicationMain.FoundationsMain.database;
 
-    /** Local in-memory copy of the thread names. */
-    private ArrayList<String> threads = new ArrayList<String>();
+    // In-memory cache of active and deleted thread names
+    private ArrayList<String> activeThreads  = new ArrayList<String>();
+    private ArrayList<String> deletedThreads = new ArrayList<String>();
 
 
 
@@ -41,9 +44,10 @@ public class ThreadList {
     **********************************************************************************************/
 
     /**********
-     * <p> Method: ThreadList() </p>
+     * <p> Constructor: ThreadList() </p>
      *
-     * <p> Description: Construct a ThreadList and synchronize it with the database. </p>
+     * <p> Description: Construct a ThreadList and immediately synchronize the
+     * in-memory cache with the database. </p>
      */
     public ThreadList() {
         syncMem();
@@ -53,83 +57,135 @@ public class ThreadList {
 
     /*-*******************************************************************************************
 
-    Public operations
+    Synchronization
 
     **********************************************************************************************/
 
     /**********
      * <p> Method: syncMem() </p>
      *
-     * <p> Description: Refresh the in-memory list of thread names from the database. </p>
+     * <p> Description: Refresh the in-memory lists of active and deleted thread
+     * names from the database.  This should be called whenever a change is made
+     * (add/rename/delete/restore) so that all GUIs see the current state. </p>
      */
     public void syncMem() {
-        threads = db.getAllThreadNames();
-        if (threads == null) threads = new ArrayList<String>();
+        if (theDatabase == null) return;
+
+        activeThreads.clear();
+        deletedThreads.clear();
+
+        // Use the Database helpers you posted
+        activeThreads.addAll(theDatabase.getAllActiveThreads());
+        deletedThreads.addAll(theDatabase.getDeletedThreads());
     }
+
+
+
+    /*-*******************************************************************************************
+
+    Accessors
+
+    **********************************************************************************************/
 
     /**********
      * <p> Method: getAllThreads() </p>
      *
-     * <p> Description: Return a copy of the current thread list. </p>
+     * <p> Description: Return a copy of the list of active (non-deleted) thread
+     * names. </p>
      *
-     * @return list of all thread names
+     * @return list of active thread names
      */
     public ArrayList<String> getAllThreads() {
-        return new ArrayList<String>(threads);
+        return new ArrayList<String>(activeThreads);
     }
+
+    /**********
+     * <p> Method: getDeletedThreads() </p>
+     *
+     * <p> Description: Return a copy of the list of soft-deleted thread names. </p>
+     *
+     * @return list of deleted thread names
+     */
+    public ArrayList<String> getDeletedThreads() {
+        return new ArrayList<String>(deletedThreads);
+    }
+
+
+
+    /*-*******************************************************************************************
+
+    Mutators
+
+    **********************************************************************************************/
 
     /**********
      * <p> Method: addThread(String) </p>
      *
-     * <p> Description: Add a new thread. The name is trimmed and must be non-empty and
-     * unique. The change is persisted in the database and then the in-memory list is
-     * synchronized. </p>
+     * <p> Description: Add a new thread name.  The name must be non-empty and
+     * unique (the database enforces uniqueness).  On success the database is
+     * updated and the in-memory cache is refreshed. </p>
      *
      * @param name the new thread name
-     * @return true if the thread was created, false otherwise
+     * @return true if created; false if invalid or duplicate
      */
     public boolean addThread(String name) {
-        if (name == null) return false;
+        if (theDatabase == null) return false;
 
-        String trimmed = name.trim();
-        if (trimmed.length() == 0) return false;
-
-        // avoid duplicates
-        if (db.threadExists(trimmed)) return false;
-
-        boolean ok = db.insertThread(trimmed);
-        syncMem();
+        boolean ok = theDatabase.addThread(name);
+        if (ok) syncMem();
         return ok;
     }
 
     /**********
      * <p> Method: renameThread(String, String) </p>
      *
-     * <p> Description: Rename an existing thread and update any posts that belong to that
-     * thread. Delegates to Database.renameThread and then refreshes this list. </p>
+     * <p> Description: Rename an existing active thread.  New name must be
+     * non-empty and unique. </p>
      *
-     * @param oldName the existing thread name
-     * @param newName the desired new name
-     * @return true if the rename succeeded, false otherwise
+     * @param oldName the current thread name
+     * @param newName the desired new thread name
+     * @return true if renamed, false otherwise
      */
     public boolean renameThread(String oldName, String newName) {
-        boolean ok = db.renameThread(oldName, newName);
-        syncMem();
+        if (theDatabase == null) return false;
+
+        boolean ok = theDatabase.renameThread(oldName, newName);
+        if (ok) syncMem();
         return ok;
     }
 
     /**********
-     * <p> Method: deleteThread(String) </p>
+     * <p> Method: softDeleteThread(String) </p>
      *
-     * <p> Description: Delete a thread and mark all posts in that thread as deleted.
-     * Delegates to Database.deleteThreadAndPosts and then refreshes this list. </p>
+     * <p> Description: Soft-delete a thread by marking it deleted in the
+     * database.  The Staff GUI has already ensured that there are no posts
+     * for this thread before calling this method. </p>
      *
-     * @param threadName the name of the thread to delete
-     * @return true if the thread row was deleted, false otherwise
+     * @param name the thread name to delete
+     * @return true if the thread was marked deleted; false otherwise
      */
-    public boolean deleteThread(String threadName) {
-        boolean ok = db.deleteThreadAndPosts(threadName);
-        syncMem();
+    public boolean softDeleteThread(String name) {
+        if (theDatabase == null) return false;
+
+        boolean ok = theDatabase.markThreadDeleted(name);
+        if (ok) syncMem();
+        return ok;
+    }
+
+    /**********
+     * <p> Method: restoreThread(String) </p>
+     *
+     * <p> Description: Restore a previously soft-deleted thread so that it is
+     * visible again to students and staff. </p>
+     *
+     * @param name the deleted thread name to restore
+     * @return true if restored; false otherwise
+     */
+    public boolean restoreThread(String name) {
+        if (theDatabase == null) return false;
+
+        boolean ok = theDatabase.restoreThread(name);
+        if (ok) syncMem();
         return ok;
     }
 }

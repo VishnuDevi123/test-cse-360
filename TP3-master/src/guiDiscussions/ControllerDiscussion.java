@@ -193,7 +193,7 @@ public class ControllerDiscussion {
      * @param postId post id
      * @return list of replies
      */
-    protected static ArrayList<Reply> getRepliesForPost(int postId) {
+    public static ArrayList<Reply> getRepliesForPost(int postId) {
         return replyList.getRepliesForPost(postId);
     }
 
